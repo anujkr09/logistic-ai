@@ -5,6 +5,7 @@ __pycache__/
 .env
 .DS_Store
 coverage/
+backups/
 *.log
 apps/web/.next/
 apps/web/out/
