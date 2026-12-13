@@ -15,7 +15,7 @@ export default function LoginPage() {
       const result = await apiPost<LoginResult>('/api/auth/login', {
         companyName: formData.get('companyName'), email: formData.get('email'), password: formData.get('password'),
       });
-      window.location.assign('/dashboard');
+      window.location.assign(result.user.role === 'driver' ? '/driver' : '/dashboard');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Sign in failed.'); setBusy(false); }
   }
 

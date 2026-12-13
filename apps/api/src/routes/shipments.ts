@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import express from 'express';
 import mongoose from 'mongoose';
 import { rateLimit } from 'express-rate-limit';
 import { randomToken } from '../security.js';
@@ -6,6 +7,7 @@ import { requireAuth } from '../middleware/auth.js';
 import { assertSameOrigin, requireCsrf } from '../middleware/security.js';
 import { ShipmentModel, shipmentStatuses } from '../models/Shipment.js';
 import { UserModel } from '../models/User.js';
+import { dispatchShipmentAlerts } from '../services/shipmentAlerts.js';
 import type { AuthIdentity, UserRole } from '../types.js';
 import { z } from 'zod';
 
@@ -14,7 +16,7 @@ shipmentRouter.use(requireAuth);
 
 const address = z.object({
   contactName: z.string().trim().min(1).max(120),
-  phone: z.string().trim().min(6).max(32),
+  phone: z.string().trim().regex(/^\+[1-9]\d{7,14}$/),
   email: z.union([z.string().trim().email().max(254), z.literal('')]).optional(),
   addressLine: z.string().trim().min(3).max(300),
   city: z.string().trim().min(1).max(100),
@@ -29,6 +31,7 @@ const createInput = z.object({
     weightKg: z.coerce.number().positive().max(1000),
     packageCount: z.coerce.number().int().min(1).max(100),
   }),
+  alertsEnabled: z.boolean().default(false),
 });
 const eventInput = z.object({
   status: z.enum(shipmentStatuses),
@@ -40,7 +43,7 @@ const allowedTransitions: Record<(typeof shipmentStatuses)[number], readonly str
   Booked: ['Picked Up', 'Exception', 'Cancelled'],
   'Picked Up': ['In Transit', 'Exception'],
   'In Transit': ['Out for Delivery', 'Exception'],
-  'Out for Delivery': ['Delivered', 'In Transit', 'Exception'],
+  'Out for Delivery': ['In Transit', 'Exception'],
   Exception: ['In Transit', 'Out for Delivery', 'Cancelled'],
   Delivered: [],
   Cancelled: [],
@@ -70,7 +73,14 @@ function shipmentView(shipment: any, role: UserRole) {
   }
   if (role === 'admin' || role === 'staff') view.assignedDriverId = shipment.assignedDriverId ? String(shipment.assignedDriverId) : null;
   if (role === 'admin' || role === 'staff') view.assignmentHistory = (shipment.assignmentHistory || []).map((entry: { driverId: unknown; assignedBy: unknown; assignedAt: Date }) => ({ driverId: String(entry.driverId), assignedBy: String(entry.assignedBy), assignedAt: entry.assignedAt }));
+  view.proofOfDelivery = shipment.proofOfDelivery ? { recipientName: shipment.proofOfDelivery.recipientName, capturedAt: shipment.proofOfDelivery.capturedAt } : null;
   return view;
+}
+
+function podBucket() {
+  const database = mongoose.connection.db;
+  if (!database) throw new Error('Database is not connected.');
+  return new mongoose.mongo.GridFSBucket(database, { bucketName: 'zyraviq_v2_pod' });
 }
 
 function canRead(shipment: { companyId: unknown; customerId?: unknown; assignedDriverId?: unknown }, auth: AuthIdentity) {
@@ -111,6 +121,7 @@ shipmentRouter.post('/', assertSameOrigin, requireCsrf, async (req, res) => {
     sender: parsed.data.sender,
     recipient: parsed.data.recipient,
     parcel: parsed.data.parcel,
+    alertsEnabled: parsed.data.alertsEnabled,
     history: [{ status: 'Booked', occurredAt: new Date(), actorId: auth.id, actorRole: auth.role, city: parsed.data.sender.city, country: parsed.data.sender.country }],
   });
   res.status(201).json({ shipment: shipmentView(shipment.toObject(), auth.role) });
@@ -125,6 +136,73 @@ shipmentRouter.get('/:id', async (req, res) => {
   const shipment = await ShipmentModel.findOne(scope).lean();
   if (!shipment || !canRead(shipment, auth)) return res.status(404).json({ message: 'Shipment not found.' });
   res.json({ shipment: shipmentView(shipment, auth.role) });
+});
+
+shipmentRouter.get('/:id/proof-of-delivery', async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: 'Proof of delivery not found.' });
+  const auth = req.auth!;
+  const scope: Record<string, unknown> = { _id: req.params.id, companyId: auth.companyId };
+  if (auth.role === 'customer') scope.customerId = auth.id;
+  if (auth.role === 'driver') scope.assignedDriverId = auth.id;
+  const shipment = await ShipmentModel.findOne(scope).lean();
+  const proof = shipment?.proofOfDelivery;
+  if (!shipment || !proof || !canRead(shipment, auth)) return res.status(404).json({ message: 'Proof of delivery not found.' });
+  const bucket = podBucket();
+  const [file] = await bucket.find({ _id: proof.fileId }).toArray();
+  if (!file || String(file.metadata?.companyId || '') !== String(auth.companyId) || String(file.metadata?.shipmentId || '') !== String(shipment._id)) return res.status(404).json({ message: 'Proof of delivery not found.' });
+  res.setHeader('Content-Type', proof.contentType);
+  res.setHeader('Content-Length', String(proof.byteLength));
+  res.setHeader('Content-Disposition', `attachment; filename="proof-of-delivery.${proof.contentType === 'image/png' ? 'png' : 'jpg'}"`);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', 'sandbox');
+  const download = bucket.openDownloadStream(proof.fileId);
+  download.on('error', () => { if (!res.headersSent) res.status(404).end(); else res.destroy(); });
+  download.pipe(res);
+});
+
+shipmentRouter.post('/:id/proof-of-delivery', assertSameOrigin, requireCsrf, express.raw({ type: ['image/jpeg', 'image/png'], limit: '5mb' }), async (req, res) => {
+  const auth = req.auth!;
+  if (auth.role !== 'driver') return res.status(403).json({ message: 'Only the assigned driver can submit proof of delivery.' });
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: 'Shipment not found.' });
+  const shipment = await ShipmentModel.findOne({ _id: req.params.id, companyId: auth.companyId, assignedDriverId: auth.id });
+  if (!shipment) return res.status(404).json({ message: 'Shipment not found.' });
+  if (shipment.status !== 'Out for Delivery') return res.status(409).json({ message: 'Proof of delivery can be submitted only for a shipment that is out for delivery.' });
+  if (shipment.proofOfDelivery) return res.status(409).json({ message: 'Proof of delivery has already been submitted.' });
+  const contentType = req.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+  if (contentType !== 'image/jpeg' && contentType !== 'image/png') return res.status(415).json({ message: 'Upload a JPEG or PNG proof image.' });
+  if (!Buffer.isBuffer(req.body) || req.body.length < 8 || req.body.length > 5 * 1024 * 1024) return res.status(400).json({ message: 'The proof image is invalid or exceeds 5 MB.' });
+  const isJpeg = contentType === 'image/jpeg' && req.body[0] === 0xff && req.body[1] === 0xd8 && req.body[2] === 0xff;
+  const isPng = contentType === 'image/png' && req.body.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  if (!isJpeg && !isPng) return res.status(415).json({ message: 'The file content does not match a supported image type.' });
+  let recipientName = '';
+  try { recipientName = decodeURIComponent(req.get('x-recipient-name') || ''); } catch { /* Invalid encoding is rejected below. */ }
+  const validRecipient = z.string().trim().min(1).max(120).safeParse(recipientName);
+  if (!validRecipient.success) return res.status(400).json({ message: 'Enter the name of the person who received the parcel.' });
+  const bucket = podBucket();
+  const extension = isPng ? 'png' : 'jpg';
+  const upload = bucket.openUploadStream(`${shipment.trackingNumber}-${Date.now()}.${extension}`, {
+    metadata: { companyId: String(auth.companyId), shipmentId: String(shipment._id), driverId: String(auth.id), contentType },
+  });
+  const fileId = upload.id as mongoose.Types.ObjectId;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      upload.once('finish', resolve);
+      upload.once('error', reject);
+      upload.end(req.body);
+    });
+  } catch (error) {
+    await upload.abort().catch(() => undefined);
+    throw error;
+  }
+  const capturedAt = new Date();
+  shipment.proofOfDelivery = { fileId, contentType, byteLength: req.body.length, recipientName: validRecipient.data, driverId: auth.id, capturedAt };
+  shipment.status = 'Delivered';
+  shipment.history.push({ status: 'Delivered', occurredAt: capturedAt, actorId: auth.id, actorRole: 'driver', city: shipment.recipient.city, country: shipment.recipient.country });
+  try { await shipment.save(); }
+  catch (error) { await bucket.delete(fileId).catch(() => undefined); throw error; }
+  const alerts = await dispatchShipmentAlerts(shipment, 'Delivered', capturedAt);
+  res.status(201).json({ shipment: shipmentView(shipment.toObject(), auth.role), alerts });
 });
 
 shipmentRouter.patch('/:id/assignment', assertSameOrigin, requireCsrf, async (req, res) => {
@@ -157,6 +235,7 @@ shipmentRouter.post('/:id/events', assertSameOrigin, requireCsrf, async (req, re
   if (auth.role === 'customer') return res.status(403).json({ message: 'Customers cannot update shipment status.' });
   if (auth.role === 'driver' && String(shipment.assignedDriverId || '') !== String(auth.id)) return res.status(404).json({ message: 'Shipment not found.' });
   const nextStatus = parsed.data.status;
+  if (nextStatus === 'Delivered') return res.status(409).json({ message: 'Submit proof of delivery to complete this shipment.' });
   if (!allowedTransitions[shipment.status as keyof typeof allowedTransitions]?.includes(nextStatus)) return res.status(409).json({ message: 'That status change is not allowed from the current status.' });
   if (auth.role === 'driver' && nextStatus === 'Cancelled') return res.status(403).json({ message: 'Drivers cannot cancel shipments.' });
   shipment.status = nextStatus;
@@ -170,7 +249,9 @@ shipmentRouter.post('/:id/events', assertSameOrigin, requireCsrf, async (req, re
     internalNote: parsed.data.internalNote,
   });
   await shipment.save();
-  res.status(201).json({ shipment: shipmentView(shipment.toObject(), auth.role) });
+  const occurredAt = shipment.history.at(-1)?.occurredAt || new Date();
+  const alerts = await dispatchShipmentAlerts(shipment, nextStatus, occurredAt);
+  res.status(201).json({ shipment: shipmentView(shipment.toObject(), auth.role), alerts });
 });
 
 export const trackingRouter = Router();

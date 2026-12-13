@@ -4,7 +4,7 @@ export const shipmentStatuses = ['Booked', 'Picked Up', 'In Transit', 'Out for D
 
 const addressSchema = new mongoose.Schema({
   contactName: { type: String, required: true, trim: true, maxlength: 120 },
-  phone: { type: String, required: true, trim: true, maxlength: 32 },
+  phone: { type: String, required: true, trim: true, match: /^\+[1-9]\d{7,14}$/ },
   email: { type: String, trim: true, lowercase: true, maxlength: 254, default: '' },
   addressLine: { type: String, required: true, trim: true, maxlength: 300 },
   city: { type: String, required: true, trim: true, maxlength: 100 },
@@ -19,12 +19,21 @@ const eventSchema = new mongoose.Schema({
   city: { type: String, trim: true, maxlength: 100, default: '' },
   country: { type: String, trim: true, maxlength: 100, default: '' },
   internalNote: { type: String, trim: true, maxlength: 500, default: '' },
-}, { _id: false, strict: 'throw' });
+}, { strict: 'throw' });
 
 const assignmentSchema = new mongoose.Schema({
   driverId: { type: mongoose.Schema.Types.ObjectId, required: true },
   assignedBy: { type: mongoose.Schema.Types.ObjectId, required: true },
   assignedAt: { type: Date, required: true, default: Date.now },
+}, { _id: false, strict: 'throw' });
+
+const proofOfDeliverySchema = new mongoose.Schema({
+  fileId: { type: mongoose.Schema.Types.ObjectId, required: true },
+  contentType: { type: String, enum: ['image/jpeg', 'image/png'], required: true },
+  byteLength: { type: Number, required: true, max: 5 * 1024 * 1024 },
+  recipientName: { type: String, required: true, trim: true, maxlength: 120 },
+  driverId: { type: mongoose.Schema.Types.ObjectId, required: true },
+  capturedAt: { type: Date, required: true },
 }, { _id: false, strict: 'throw' });
 
 const shipmentSchema = new mongoose.Schema({
@@ -42,6 +51,8 @@ const shipmentSchema = new mongoose.Schema({
     weightKg: { type: Number, required: true, min: 0.01, max: 1000 },
     packageCount: { type: Number, required: true, min: 1, max: 100 },
   },
+  alertsEnabled: { type: Boolean, default: false },
+  proofOfDelivery: { type: proofOfDeliverySchema, default: null },
   history: { type: [eventSchema], default: [] },
 }, { timestamps: true, collection: 'zyraviq_v2_shipments', strict: 'throw', optimisticConcurrency: true });
 

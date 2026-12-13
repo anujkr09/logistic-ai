@@ -8,8 +8,13 @@ const Env = z.object({
   WEB_ORIGIN: z.string().url(),
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().email().optional(),
+  SMS_WEBHOOK_URL: z.preprocess((value) => value === '' ? undefined : value, z.string().url().optional()),
+  SMS_WEBHOOK_TOKEN: z.string().optional(),
   SESSION_COOKIE_NAME: z.string().default('zyraviq_session'),
 });
 
 export const config = Env.parse(process.env);
 export const isProduction = config.NODE_ENV === 'production';
+if (isProduction && config.SMS_WEBHOOK_URL && new URL(config.SMS_WEBHOOK_URL).protocol !== 'https:') {
+  throw new Error('SMS_WEBHOOK_URL must use HTTPS in production.');
+}

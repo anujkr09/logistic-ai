@@ -21,6 +21,15 @@ This directory contains the new TypeScript application. The original application
 - Public tracking numbers include 192 bits of randomness. The public tracking API is rate-limited and returns only status, event time, city, and country; shipment contact and address records are not selected.
 - The shipment schema uses the `zyraviq_v2_shipments` collection and adds company, owner, driver, and tracking indexes through the separate schema preparation command.
 
+## Phase 3
+
+- Drivers have a compact mobile delivery list and can submit proof only for a shipment assigned to them while it is out for delivery.
+- Proof images are limited to JPEG or PNG files up to 5 MB and stored in a private GridFS bucket. Downloads require a session and company/role authorization. Delivery is marked complete in the same shipment update that records the proof metadata.
+- Staff cannot mark a shipment delivered without proof. The public tracking endpoint never includes proof metadata or a document link.
+- Shipment alerts are disabled by default. Staff must confirm they have permission to contact the listed sender and recipient. Configured email and SMS providers get real status updates; each outcome is recorded without copying phone numbers or email addresses into the delivery log.
+- Email uses the configured Resend key and verified sender. SMS uses the configured HTTPS webhook and optional bearer token. If a provider is unset or rejects a request, the app reports that state instead of claiming delivery.
+- Proof files use the private `zyraviq_v2_pod` GridFS bucket, and alert delivery results use `zyraviq_v2_notification_deliveries`; the schema preparation command creates their required indexes and collections.
+
 ## Local environment
 
 Copy `api/.env.example` to `api/.env` and `web/.env.example` to `web/.env.local`. Keep real values out of Git. The API needs:
@@ -28,13 +37,16 @@ Copy `api/.env.example` to `api/.env` and `web/.env.example` to `web/.env.local`
 - `MONGODB_URI`: the existing MongoDB connection string, entered only in the local ignored environment file or the hosting provider's secret environment settings
 - `WEB_ORIGIN`: the exact browser origin, such as `http://localhost:3000`
 - `RESEND_API_KEY` and `EMAIL_FROM`: Resend credentials and a verified sender, needed to deliver invitations
+- `SMS_WEBHOOK_URL` and `SMS_WEBHOOK_TOKEN`: optional SMS gateway endpoint and bearer token; use HTTPS in production
 - `BOOTSTRAP_COMPANY_NAME`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD`: temporary values used only for the first administrator bootstrap
 
 The web application needs `NEXT_PUBLIC_API_URL`, pointing to the API origin. For separate hosted services, set `WEB_ORIGIN` on the API to the exact web-service origin, and set `NEXT_PUBLIC_API_URL` on the web service to the API origin.
 
+The SMS webhook receives a JSON body with `to`, `message`, `trackingNumber`, and `status`, plus `Authorization: Bearer <SMS_WEBHOOK_TOKEN>` when a token is configured. The endpoint should return a successful HTTP status only after the provider accepts the message. Configure these values in the API service's environment settings; never put credentials in the repository.
+
 ## Database setup gate
 
-Do not connect this application to the live database until a current backup has been created and verified and the Phase 1 schema/index plan has been approved. The new application uses the same database URI but creates only prefixed collections. The `prepare-schema` and `bootstrap-admin` commands write to MongoDB; they have not been run.
+Do not connect this application to the live database until a current backup has been created and verified and the current schema/index plan has been approved. The new application uses the same database URI but creates only prefixed collections. The `prepare-schema` and `bootstrap-admin` commands write to MongoDB; they have not been run.
 
 After backup and approval, prepare the indexes with `npm run prepare-schema --workspace @zyraviq/api`, then run the one-time administrator bootstrap with `npm run bootstrap-admin --workspace @zyraviq/api` from a controlled environment. Remove the bootstrap password from that environment after use. Never paste secrets into source files or commit them.
 
