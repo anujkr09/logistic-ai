@@ -17,6 +17,7 @@ import { InvoiceModel } from './models/Invoice.js';
 import { trackingRouter, shipmentRouter, teamRouter } from './routes/shipments.js';
 import { invoiceRouter } from './routes/invoices.js';
 import { dashboardRouter, reportsRouter } from './routes/reports.js';
+import { assistantRouter } from './routes/assistant.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -35,6 +36,7 @@ app.use('/api/team', teamRouter);
 app.use('/api/invoices', invoiceRouter);
 app.use('/api/dashboard', dashboardRouter);
 app.use('/api/reports', reportsRouter);
+app.use('/api/assistant', assistantRouter);
 app.use((_req, res) => res.status(404).json({ message: 'The requested resource was not found.' }));
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error('Request failed.');

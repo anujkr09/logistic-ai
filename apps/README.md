@@ -38,6 +38,13 @@ This directory contains the new TypeScript application. The original application
 - Invoices use INR and integer paise to avoid floating-point amounts. This follows the existing repository's India-specific PAN/GST fields; change the currency plan if the company bills in another currency.
 - Invoice records are stored in `zyraviq_v2_invoices`; invoice sequence numbers are held on the new company record. The database preparation command adds invoice indexes but has not been run.
 
+## Phase 5 (provider connection pending approval)
+
+- The authenticated assistant screen is available at `/assistant`, and the API endpoint is role protected. The UI keeps conversation state only in the current browser tab.
+- The endpoint deliberately returns an unavailable response and sends no prompt, conversation, or company data to a model provider. The external model connection was held for explicit approval of the provider and the data it would receive.
+- Before enabling an external model, approve the provider and data scope. The proposed safe scope is role-scoped shipment status counts, a limited list of tracking numbers/statuses/recorded event times/coarse event locations, and the user's question. It excludes contact data, full addresses, notes, invoices, and proof documents. Conversation history can be omitted.
+- An enabled assistant must remain read-only, label missing facts as unavailable, never invent ETAs or operational data, and never trigger shipment actions. Provider credentials belong only in the API service environment.
+
 ## Local environment
 
 Copy `api/.env.example` to `api/.env` and `web/.env.example` to `web/.env.local`. Keep real values out of Git. The API needs:
