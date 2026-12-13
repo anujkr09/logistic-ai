@@ -42,6 +42,6 @@ for (const [model, required] of [
 ] as const) {
   const indexes = await model.collection.indexes();
   const present = new Set(indexes.map((index: { name?: string }) => index.name));
-  if (required.some((name) => !present.has(name))) throw new Error(`Database indexes are not prepared for ${model.collection.collectionName}. Back up the database, review the Phase 1 schema, then run the prepare-schema command after approval.`);
+  if (required.some((name) => !present.has(name))) throw new Error(`Database indexes are not prepared for ${model.collection.collectionName}. Back up the database, review the approved schema, then run the prepare-schema command.`);
 }
 app.listen(config.PORT, '0.0.0.0', () => console.info(`ZYRAVIQ API listening on port ${config.PORT}`));

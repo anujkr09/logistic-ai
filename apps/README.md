@@ -36,7 +36,7 @@ The web application needs `NEXT_PUBLIC_API_URL`, pointing to the API origin. For
 
 Do not connect this application to the live database until a current backup has been created and verified and the Phase 1 schema/index plan has been approved. The new application uses the same database URI but creates only prefixed collections. The `prepare-schema` and `bootstrap-admin` commands write to MongoDB; they have not been run.
 
-After backup and approval, prepare the indexes, then run the one-time administrator bootstrap from a controlled environment. Remove the bootstrap password from that environment after use. Never paste secrets into source files or commit them.
+After backup and approval, prepare the indexes with `npm run prepare-schema --workspace @zyraviq/api`, then run the one-time administrator bootstrap with `npm run bootstrap-admin --workspace @zyraviq/api` from a controlled environment. Remove the bootstrap password from that environment after use. Never paste secrets into source files or commit them.
 
 ## Hosting
 
