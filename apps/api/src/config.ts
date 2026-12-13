@@ -7,7 +7,7 @@ const Env = z.object({
   MONGODB_URI: z.string().min(1),
   WEB_ORIGIN: z.string().url(),
   RESEND_API_KEY: z.string().optional(),
-  EMAIL_FROM: z.string().email().optional(),
+  EMAIL_FROM: z.preprocess((value) => value === '' ? undefined : value, z.string().email().optional()),
   SMS_WEBHOOK_URL: z.preprocess((value) => value === '' ? undefined : value, z.string().url().optional()),
   SMS_WEBHOOK_TOKEN: z.string().optional(),
   OPENAI_API_KEY: z.preprocess((value) => value === '' ? undefined : value, z.string().min(1).optional()),

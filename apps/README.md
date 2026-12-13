@@ -1,6 +1,6 @@
 # ZYRAVIQ rebuild workspace
 
-This directory contains the new TypeScript application. The original application remains intact until the final replacement is approved.
+This directory contains the new TypeScript application. The previous application source is preserved on the `legacy` branch. The `main` branch has not been replaced.
 
 ## Phase 1
 
@@ -74,4 +74,6 @@ After backup and approval, prepare the indexes with `npm run prepare-schema --wo
 
 ## Hosting
 
-The planned hosted layout is one Node service for the API and one Node service for the Next.js application, both configured with their environment settings in the hosting provider. The API connects to the existing MongoDB service. Do not point the new services at production or push a deployment-triggering branch until the database backup, schema approval, and deployment settings are reviewed.
+The Render blueprint defines the API and Next.js services using the existing public service names. Auto-deploy is disabled in the blueprint so releases can be scheduled after the database and environment are ready. Render keeps `sync: false` values outside this repository; add or retain the database URI in the API service's Render environment settings. The local Docker Compose hostname `mongo` is not usable from Render. For local development with Compose's published port, use `mongodb://127.0.0.1:27017/zyraviq_ai_logistics` only when that MongoDB instance is running and backed up.
+
+Do not connect to the existing database or run `prepare-schema` until a current backup has been created and verified and the schema preparation is approved. The schema command adds indexes and the private POD GridFS collections; it does not edit or delete documents. Keep the old Render AI service until the new API and web services are verified, then remove it manually from Render if it is no longer used.

@@ -1,15 +1,14 @@
-node_modules
-frontend/node_modules
-backend/node_modules
-ai-service/__pycache__
+node_modules/
+.venv/
+__pycache__/
 *.env
 .env
 .DS_Store
-coverage
+coverage/
 *.log
-apps/web/.next
-apps/web/out
-apps/api/dist
+apps/web/.next/
+apps/web/out/
+apps/api/dist/
 apps/api/.env
 apps/web/.env.local
 
