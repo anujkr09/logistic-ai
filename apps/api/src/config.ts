@@ -10,6 +10,8 @@ const Env = z.object({
   EMAIL_FROM: z.string().email().optional(),
   SMS_WEBHOOK_URL: z.preprocess((value) => value === '' ? undefined : value, z.string().url().optional()),
   SMS_WEBHOOK_TOKEN: z.string().optional(),
+  OPENAI_API_KEY: z.preprocess((value) => value === '' ? undefined : value, z.string().min(1).optional()),
+  OPENAI_MODEL: z.string().min(1).default('gpt-6.2-sol'),
   SESSION_COOKIE_NAME: z.string().default('zyraviq_session'),
 });
 

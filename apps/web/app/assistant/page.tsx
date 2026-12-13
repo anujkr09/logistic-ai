@@ -1,18 +1,38 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { apiGet } from '@/lib/api';
+import { FormEvent, useEffect, useState } from 'react';
+import { apiGet, apiPost } from '@/lib/api';
 type User = { name: string; role: string };
+type Message = { role: 'user' | 'assistant'; content: string };
 
 export default function AssistantPage() {
   const [user, setUser] = useState<User | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [question, setQuestion] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
     apiGet<{ user: User }>('/api/auth/me').then(({ user: current }) => setUser(current)).catch(() => window.location.assign('/login'));
   }, []);
 
+  async function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const current = question.trim();
+    if (!current || busy) return;
+    setQuestion(''); setError(''); setMessages((previous) => [...previous, { role: 'user', content: current }]); setBusy(true);
+    try {
+      const result = await apiPost<{ answer: string }>('/api/assistant/chat', { question: current });
+      setMessages((previous) => [...previous, { role: 'assistant', content: result.answer }]);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'The assistant could not answer.'); }
+    finally { setBusy(false); }
+  }
+
   return <main className="min-h-screen p-5 sm:p-10"><header className="mx-auto flex max-w-5xl items-center justify-between"><Link href="/dashboard" className="font-bold tracking-[.18em] text-[#173d31]">ZYRAVIQ</Link><nav className="flex gap-4 text-sm font-medium text-[#216747]"><Link href="/shipments">Shipments</Link><Link href="/dashboard">Dashboard</Link></nav></header>
-    <section className="mx-auto mt-12 max-w-3xl"><p className="text-sm font-semibold uppercase tracking-[.14em] text-[#537364]">Operations support</p><h1 className="mt-2 text-3xl font-semibold">Logistics assistant</h1><p className="mt-3 text-[#627069]">{user ? `Hello ${user.name}. ` : ''}The assistant is unavailable while its data handling configuration is reviewed.</p>
-      <section aria-label="Assistant status" className="mt-7 rounded-2xl border border-[#dce4de] bg-white p-5 sm:p-7"><p className="font-semibold">Assistant not configured</p><p className="mt-2 text-sm leading-6 text-[#68756e]">No questions or company data are sent to an AI provider. The assistant will be enabled after the provider and the information it may receive are approved.</p></section>
+    <section className="mx-auto mt-12 max-w-3xl"><p className="text-sm font-semibold uppercase tracking-[.14em] text-[#537364]">Operations support</p><h1 className="mt-2 text-3xl font-semibold">Logistics assistant</h1><p className="mt-3 text-[#627069]">{user ? `Hello ${user.name}. ` : ''}Ask a question about shipment records available to your role.</p>
+      <p className="mt-4 rounded-xl border border-[#dce4de] bg-white p-4 text-sm leading-6 text-[#68756e]">The assistant sends your question and limited role-scoped shipment facts to OpenAI. It does not send conversation history, contact details, addresses, notes, invoices, or proof documents.</p>
+      {error && <p role="alert" className="mt-4 rounded-xl border border-[#ead5b7] bg-[#fffaf1] p-4 text-sm text-[#694b22]">{error}</p>}
+      <section aria-label="Conversation" aria-live="polite" className="mt-5 min-h-64 space-y-4 rounded-2xl border border-[#dce4de] bg-white p-5 sm:p-7">{messages.length === 0 && <p className="text-sm text-[#68756e]">Your conversation is held only in this browser tab. Each request is handled independently.</p>}{messages.map((message, index) => <article key={`${index}-${message.role}`} className={`max-w-[90%] rounded-xl p-4 text-sm leading-6 ${message.role === 'user' ? 'ml-auto bg-[#eaf2ec]' : 'bg-[#f4f6f4]'}`}><p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[#537364]">{message.role === 'user' ? 'You' : 'Assistant'}</p><p className="whitespace-pre-wrap">{message.content}</p></article>)}{busy && <p role="status" className="text-sm text-[#68756e]">Checking the available records...</p>}</section>
+      <form onSubmit={send} className="mt-4 flex gap-3"><label htmlFor="question" className="sr-only">Your question</label><input id="question" value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={2000} placeholder="Ask about your shipments..." className="min-w-0 flex-1 rounded-xl border border-[#d4ddd7] bg-white px-4 py-3"/><button disabled={busy || !question.trim()} className="rounded-xl bg-[#216747] px-5 py-3 font-semibold text-white disabled:opacity-50">Send</button></form>
     </section></main>;
 }
