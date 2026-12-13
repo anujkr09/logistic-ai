@@ -3,7 +3,8 @@ import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { config } from '../config.js';
 import { requireAuth } from '../middleware/auth.js';
-import { ShipmentModel, shipmentStatuses } from '../models/Shipment.js';
+import { ShipmentModel } from '../models/Shipment.js';
+import { buildAssistantFacts, buildShipmentScope } from '../services/assistantFacts.js';
 
 export const assistantRouter = Router();
 assistantRouter.use(requireAuth);
@@ -18,26 +19,14 @@ assistantRouter.post('/chat', async (req, res) => {
   if (!parsed.success) return res.status(400).json({ message: 'Enter a question up to 2,000 characters.' });
 
   const auth = req.auth!;
-  const scope: Record<string, unknown> = { companyId: auth.companyId };
-  if (auth.role === 'customer') scope.customerId = auth.id;
-  if (auth.role === 'driver') scope.assignedDriverId = auth.id;
+  const scope = buildShipmentScope(auth);
 
   try {
     const [counts, shipments] = await Promise.all([
       ShipmentModel.aggregate([{ $match: scope }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
       ShipmentModel.find(scope).select('trackingNumber status history.status history.occurredAt history.city history.country').sort({ updatedAt: -1 }).limit(20).lean(),
     ]);
-    const facts = {
-      generatedAt: new Date().toISOString(),
-      viewerRole: auth.role,
-      statusCounts: shipmentStatuses.map((status) => ({ status, count: Number(counts.find((row) => row._id === status)?.count || 0) })),
-      recentShipments: shipments.map((shipment) => ({
-        trackingNumber: shipment.trackingNumber,
-        currentStatus: shipment.status,
-        events: (shipment.history || []).map((event) => ({ status: event.status, occurredAt: event.occurredAt, city: event.city, country: event.country })),
-      })),
-      note: 'The shipment list contains at most 20 most recently updated records. Counts cover all records within the viewer scope.',
-    };
+    const facts = buildAssistantFacts(auth.role, counts, shipments);
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20_000);

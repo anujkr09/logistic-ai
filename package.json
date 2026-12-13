@@ -6,6 +6,7 @@
     "dev": "concurrently -k -n api,web -c blue,green \"npm:dev:api\" \"npm:dev:web\"",
     "dev:api": "npm --workspace @zyraviq/api run dev",
     "dev:web": "npm --workspace @zyraviq/web run dev",
+    "test": "npm run test --workspace @zyraviq/api",
     "build": "npm run build --workspace @zyraviq/api && npm run build --workspace @zyraviq/web"
   },
   "devDependencies": { "concurrently": "^9.2.1" }

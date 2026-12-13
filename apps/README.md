@@ -45,6 +45,12 @@ This directory contains the new TypeScript application. The original application
 - The assistant is read-only, says when information is unavailable, and must not invent ETAs or operational data. Requests are limited to 20 per IP per 15-minute window and have a 20-second provider timeout. Provider errors are returned without exposing provider response details.
 - Set `OPENAI_API_KEY` in the API service environment (local `api/.env` or the hosting provider's API secret settings). `OPENAI_MODEL` is optional and defaults to `gpt-6.2-sol`. Never set either value in the web app or commit a real API key.
 
+## Verification
+
+- Run `npm test` for assistant company/role-scope and provider-payload privacy tests.
+- Run `npm run build` for API TypeScript and web production builds.
+- These checks do not connect to MongoDB or call OpenAI.
+
 ## Local environment
 
 Copy `api/.env.example` to `api/.env` and `web/.env.example` to `web/.env.local`. Keep real values out of Git. The API needs:
