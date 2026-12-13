@@ -59,6 +59,7 @@ const shipmentSchema = new mongoose.Schema({
 shipmentSchema.index({ companyId: 1, createdAt: -1 });
 shipmentSchema.index({ companyId: 1, customerId: 1, createdAt: -1 });
 shipmentSchema.index({ companyId: 1, assignedDriverId: 1, createdAt: -1 });
+shipmentSchema.index({ companyId: 1, status: 1, createdAt: -1 });
 
 export type Shipment = InferSchemaType<typeof shipmentSchema>;
 export const ShipmentModel = (mongoose.models.ShipmentV2 as mongoose.Model<Shipment> | undefined) ?? mongoose.model<Shipment>('ShipmentV2', shipmentSchema);

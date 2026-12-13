@@ -13,7 +13,10 @@ import { InviteModel } from './models/Invite.js';
 import { SessionModel } from './models/Session.js';
 import { ShipmentModel } from './models/Shipment.js';
 import { NotificationDeliveryModel } from './models/NotificationDelivery.js';
+import { InvoiceModel } from './models/Invoice.js';
 import { trackingRouter, shipmentRouter, teamRouter } from './routes/shipments.js';
+import { invoiceRouter } from './routes/invoices.js';
+import { dashboardRouter, reportsRouter } from './routes/reports.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -29,6 +32,9 @@ app.use('/api/auth', authRouter);
 app.use('/api/shipments', shipmentRouter);
 app.use('/api/tracking', trackingRouter);
 app.use('/api/team', teamRouter);
+app.use('/api/invoices', invoiceRouter);
+app.use('/api/dashboard', dashboardRouter);
+app.use('/api/reports', reportsRouter);
 app.use((_req, res) => res.status(404).json({ message: 'The requested resource was not found.' }));
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error('Request failed.');
@@ -45,6 +51,7 @@ for (const [model, required] of [
   [SessionModel, ['tokenHash_1', 'expiresAt_1']],
   [ShipmentModel, ['trackingNumber_1', 'companyId_1_createdAt_-1', 'companyId_1_customerId_1_createdAt_-1', 'companyId_1_assignedDriverId_1_createdAt_-1']],
   [NotificationDeliveryModel, ['companyId_1_shipmentId_1_createdAt_-1']],
+  [InvoiceModel, ['companyId_1_invoiceNumber_1', 'companyId_1_shipmentId_1', 'companyId_1_createdAt_-1', 'companyId_1_customerId_1_createdAt_-1', 'companyId_1_paidAt_-1', 'companyId_1_status_1_createdAt_-1']],
 ] as const) {
   const indexes = await model.collection.indexes();
   const present = new Set(indexes.map((index: { name?: string }) => index.name));

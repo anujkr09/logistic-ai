@@ -30,6 +30,14 @@ This directory contains the new TypeScript application. The original application
 - Email uses the configured Resend key and verified sender. SMS uses the configured HTTPS webhook and optional bearer token. If a provider is unset or rejects a request, the app reports that state instead of claiming delivery.
 - Proof files use the private `zyraviq_v2_pod` GridFS bucket, and alert delivery results use `zyraviq_v2_notification_deliveries`; the schema preparation command creates their required indexes and collections.
 
+## Phase 4
+
+- The operations dashboard and date-filtered reports read only recorded shipment, event, invoice, and payment data. Average delivery time uses actual booking and delivery event timestamps.
+- Staff can draft invoices only for delivered shipments, enter the real charge and tax amount, issue the invoice, record a received payment, or void an unpaid invoice with a reason.
+- The app does not calculate rates, tax percentages, currency conversions, estimated revenue, or collect payments. Payment totals include only invoices staff explicitly mark as paid.
+- Invoices use INR and integer paise to avoid floating-point amounts. This follows the existing repository's India-specific PAN/GST fields; change the currency plan if the company bills in another currency.
+- Invoice records are stored in `zyraviq_v2_invoices`; invoice sequence numbers are held on the new company record. The database preparation command adds invoice indexes but has not been run.
+
 ## Local environment
 
 Copy `api/.env.example` to `api/.env` and `web/.env.example` to `web/.env.local`. Keep real values out of Git. The API needs:
