@@ -1,0 +1,43 @@
+# ZYRAVIQ rebuild workspace
+
+This directory contains the new TypeScript application. The original application remains intact until the final replacement is approved.
+
+## Phase 1
+
+- `web`: Next.js and Tailwind user interface
+- `api`: Express and TypeScript API
+- MongoDB collections are explicitly named `zyraviq_v2_*` so Phase 1 does not reuse or overwrite collections from the old application.
+- Login uses an eight-hour server-side session. The browser receives only an `HttpOnly` cookie; the database stores a SHA-256 hash of the session token.
+- Team invitations are single-use, expire after 48 hours, and are sent through Resend. Invitations cannot grant administrator access.
+- The first administrator is created only by the restricted bootstrap command. There is no public administrator registration route.
+- Index setup is additive. The API will not start until the required indexes exist.
+
+## Phase 2
+
+- Staff and administrators can book a shipment with actual sender, recipient, and parcel details. A customer account can be linked by its company-scoped email.
+- Only administrators and staff can assign drivers. The selected driver must be active and belong to the same company.
+- Customers can list only their own linked shipments. Drivers can list only shipments assigned to them. Staff and administrators can list company shipments.
+- Status changes are explicit, authenticated actions with a constrained transition sequence and an actor recorded in the event. There is no automatic tracker.
+- Public tracking numbers include 192 bits of randomness. The public tracking API is rate-limited and returns only status, event time, city, and country; shipment contact and address records are not selected.
+- The shipment schema uses the `zyraviq_v2_shipments` collection and adds company, owner, driver, and tracking indexes through the separate schema preparation command.
+
+## Local environment
+
+Copy `api/.env.example` to `api/.env` and `web/.env.example` to `web/.env.local`. Keep real values out of Git. The API needs:
+
+- `MONGODB_URI`: the existing MongoDB connection string, entered only in the local ignored environment file or the hosting provider's secret environment settings
+- `WEB_ORIGIN`: the exact browser origin, such as `http://localhost:3000`
+- `RESEND_API_KEY` and `EMAIL_FROM`: Resend credentials and a verified sender, needed to deliver invitations
+- `BOOTSTRAP_COMPANY_NAME`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD`: temporary values used only for the first administrator bootstrap
+
+The web application needs `NEXT_PUBLIC_API_URL`, pointing to the API origin. For separate hosted services, set `WEB_ORIGIN` on the API to the exact web-service origin, and set `NEXT_PUBLIC_API_URL` on the web service to the API origin.
+
+## Database setup gate
+
+Do not connect this application to the live database until a current backup has been created and verified and the Phase 1 schema/index plan has been approved. The new application uses the same database URI but creates only prefixed collections. The `prepare-schema` and `bootstrap-admin` commands write to MongoDB; they have not been run.
+
+After backup and approval, prepare the indexes, then run the one-time administrator bootstrap from a controlled environment. Remove the bootstrap password from that environment after use. Never paste secrets into source files or commit them.
+
+## Hosting
+
+The planned hosted layout is one Node service for the API and one Node service for the Next.js application, both configured with their environment settings in the hosting provider. The API connects to the existing MongoDB service. Do not point the new services at production or push a deployment-triggering branch until the database backup, schema approval, and deployment settings are reviewed.
