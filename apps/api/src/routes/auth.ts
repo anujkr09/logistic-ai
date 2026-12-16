@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
-import { config } from '../config.js';
+import { config, initialAdminSetupCode } from '../config.js';
 import { CompanyModel } from '../models/Company.js';
 import { InviteModel } from '../models/Invite.js';
 import { SessionModel } from '../models/Session.js';
@@ -31,7 +31,7 @@ authRouter.get('/csrf', (req, res) => {
 
 authRouter.get('/setup-status', async (_req, res) => {
   if (initialAdminSetupLocked) return res.json({ available: false, locked: true });
-  if (!config.INITIAL_ADMIN_SETUP_CODE) return res.json({ available: false, locked: false });
+  if (!initialAdminSetupCode) return res.json({ available: false, locked: false });
   const adminExists = await UserModel.exists({ role: 'admin' });
   const database = mongoose.connection.db;
   const setup = database ? await database.collection<SetupLockDocument>('zyraviq_v2_setup').findOne({ _id: 'initial-admin' }) : null;
@@ -40,14 +40,14 @@ authRouter.get('/setup-status', async (_req, res) => {
 });
 
 authRouter.post('/setup-admin', adminSetupLimiter, assertSameOrigin, requireCsrf, async (req, res) => {
-  if (!config.INITIAL_ADMIN_SETUP_CODE) {
+  if (!initialAdminSetupCode) {
     return res.status(403).json({ message: 'Secure administrator setup is unavailable.' });
   }
   if (initialAdminSetupLocked) {
     return res.status(429).json({ message: 'Setup has been locked after too many incorrect codes. Ask the system administrator to rotate the setup code.' });
   }
   const submittedCode = typeof req.body?.setupCode === 'string' ? req.body.setupCode : '';
-  if (!safeEqual(submittedCode, config.INITIAL_ADMIN_SETUP_CODE)) {
+  if (!safeEqual(submittedCode, initialAdminSetupCode)) {
     failedInitialAdminCodes += 1;
     if (failedInitialAdminCodes >= 5) initialAdminSetupLocked = true;
     return res.status(403).json({ message: 'Secure administrator setup is unavailable or the setup code is invalid.' });
