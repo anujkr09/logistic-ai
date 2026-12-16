@@ -11,8 +11,8 @@ const email = process.env.BOOTSTRAP_ADMIN_EMAIL?.trim().toLowerCase();
 const password = process.env.BOOTSTRAP_ADMIN_PASSWORD;
 
 try {
-  if (!companyName || !name || !email || !password || password.length < 16) {
-    throw new Error('Set BOOTSTRAP_COMPANY_NAME, BOOTSTRAP_ADMIN_NAME, BOOTSTRAP_ADMIN_EMAIL, and a 16-character BOOTSTRAP_ADMIN_PASSWORD in the process environment.');
+  if (!companyName || !name || !email || !password || password.length < 12) {
+    throw new Error('Set BOOTSTRAP_COMPANY_NAME, BOOTSTRAP_ADMIN_NAME, BOOTSTRAP_ADMIN_EMAIL, and a 12-character BOOTSTRAP_ADMIN_PASSWORD in the process environment.');
   }
   await connectDatabase();
   if (await UserModel.exists({ role: 'admin' })) throw new Error('An administrator already exists. Bootstrap is disabled.');

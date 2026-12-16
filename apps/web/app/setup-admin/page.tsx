@@ -53,7 +53,7 @@ export default function InitialAdminSetupPage() {
                 <label htmlFor="companyName">Company name</label><input id="companyName" name="companyName" autoComplete="organization" defaultValue="ZYRAVIQ" maxLength={120} required />
                 <label htmlFor="adminName">Administrator name</label><input id="adminName" name="adminName" autoComplete="off" maxLength={120} required />
                 <label htmlFor="adminEmail">Work email</label><input id="adminEmail" name="adminEmail" type="email" autoComplete="off" autoCapitalize="none" spellCheck={false} data-lpignore="true" data-1p-ignore="true" maxLength={254} required />
-                <label htmlFor="adminPassphrase">Password <span>16 characters or more</span></label><input id="adminPassphrase" name="adminPassphrase" type="password" autoComplete="new-password" data-lpignore="true" data-1p-ignore="true" minLength={16} maxLength={200} required />
+                <label htmlFor="adminPassphrase">Password <span>12 characters or more</span></label><input id="adminPassphrase" name="adminPassphrase" type="password" autoComplete="new-password" data-lpignore="true" data-1p-ignore="true" minLength={12} maxLength={200} required />
                 {error && <p role="alert" className="login-error"><span>!</span>{error}</p>}
                 <button className="setup-submit" disabled={busy}>{busy ? <><span className="button-spinner" /> Creating account</> : <>Create administrator <span aria-hidden="true">↗</span></>}</button>
               </form>

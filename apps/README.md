@@ -68,7 +68,7 @@ The SMS webhook receives a JSON body with `to`, `message`, `trackingNumber`, and
 
 ## Database setup gate
 
-The first company administrator is created through `/setup-admin` only while `INITIAL_ADMIN_SETUP_CODE` is configured and no administrator exists. Generate a code with `node -e "console.log(String(require('crypto').randomInt(0, 1000000)).padStart(6, '0'))"`, set it in the API service environment, and deploy. The page requires the private code and a 16-character password. Requests are rate limited, and setup locks after five incorrect codes. It closes permanently after the first account is created. Remove the code from the API environment and redeploy after setup. Staff, drivers, and customers continue to join through invitations.
+The first company administrator is created through `/setup-admin` only while `INITIAL_ADMIN_SETUP_CODE` is configured and no administrator exists. Generate a code with `node -e "console.log(String(require('crypto').randomInt(0, 1000000)).padStart(6, '0'))"`, set it in the API service environment, and deploy. The page requires the private code and a 12-character password. Requests are rate limited, and setup locks after five incorrect codes. It closes permanently after the first account is created. Remove the code from the API environment and redeploy after setup. Staff, drivers, and customers continue to join through invitations.
 
 As an alternative, run `npm run bootstrap-admin --workspace @zyraviq/api` from a trusted terminal with `MONGODB_URI`, `WEB_ORIGIN`, `BOOTSTRAP_COMPANY_NAME`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, and a temporary `BOOTSTRAP_ADMIN_PASSWORD` set in the environment. Never paste passwords or setup codes into source files or commit them.
 
