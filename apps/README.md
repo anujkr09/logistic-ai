@@ -1,6 +1,6 @@
 # ZYRAVIQ rebuild workspace
 
-This directory contains the new TypeScript application. The previous application source is preserved on the `legacy` branch. The `main` branch has not been replaced.
+This directory contains the new TypeScript application. The previous application source is preserved on the `legacy` branch. The approved rebuild is on `main` and `rebuild`.
 
 ## Phase 1
 
@@ -9,7 +9,7 @@ This directory contains the new TypeScript application. The previous application
 - MongoDB collections are explicitly named `zyraviq_v2_*` so Phase 1 does not reuse or overwrite collections from the old application.
 - Login uses an eight-hour server-side session. The browser receives only an `HttpOnly` cookie; the database stores a SHA-256 hash of the session token.
 - Team invitations are single-use, expire after 48 hours, and are sent through Resend. Invitations cannot grant administrator access.
-- The first administrator is created only by the restricted bootstrap command. There is no public administrator registration route.
+- The first administrator can be created only through a one-time setup page protected by a private token, or by the trusted-terminal bootstrap command. Regular users cannot choose the administrator role.
 - Index setup is additive. The API will not start until the required indexes exist.
 
 ## Phase 2
@@ -36,7 +36,7 @@ This directory contains the new TypeScript application. The previous application
 - Staff can draft invoices only for delivered shipments, enter the real charge and tax amount, issue the invoice, record a received payment, or void an unpaid invoice with a reason.
 - The app does not calculate rates, tax percentages, currency conversions, estimated revenue, or collect payments. Payment totals include only invoices staff explicitly mark as paid.
 - Invoices use INR and integer paise to avoid floating-point amounts. This follows the existing repository's India-specific PAN/GST fields; change the currency plan if the company bills in another currency.
-- Invoice records are stored in `zyraviq_v2_invoices`; invoice sequence numbers are held on the new company record. The database preparation command adds invoice indexes but has not been run.
+- Invoice records are stored in `zyraviq_v2_invoices`; invoice sequence numbers are held on the new company record. The database preparation command adds invoice indexes.
 
 ## Phase 5
 
@@ -60,7 +60,7 @@ Copy `api/.env.example` to `api/.env` and `web/.env.example` to `web/.env.local`
 - `RESEND_API_KEY` and `EMAIL_FROM`: Resend credentials and a verified sender, needed to deliver invitations
 - `SMS_WEBHOOK_URL` and `SMS_WEBHOOK_TOKEN`: optional SMS gateway endpoint and bearer token; use HTTPS in production
 - `OPENAI_API_KEY` and `OPENAI_MODEL`: OpenAI credential and optional model name for the assistant; API service only
-- `BOOTSTRAP_COMPANY_NAME`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD`: temporary values used only for the first administrator bootstrap
+- `INITIAL_ADMIN_SETUP_TOKEN`: temporary random secret of at least 32 characters that protects the first-admin setup page. Remove it after the first administrator is created.
 
 The web application needs `NEXT_PUBLIC_API_URL`, pointing to the API origin. For separate hosted services, set `WEB_ORIGIN` on the API to the exact web-service origin, and set `NEXT_PUBLIC_API_URL` on the web service to the API origin.
 
@@ -68,12 +68,12 @@ The SMS webhook receives a JSON body with `to`, `message`, `trackingNumber`, and
 
 ## Database setup gate
 
-Do not connect this application to the live database until a current backup has been created and verified and the current schema/index plan has been approved. The new application uses the same database URI but creates only prefixed collections. The `prepare-schema` and `bootstrap-admin` commands write to MongoDB; they have not been run.
+The first company administrator is created through `/setup-admin` only while `INITIAL_ADMIN_SETUP_TOKEN` is configured and no administrator exists. Generate a random value with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`, set it in the API service environment, and deploy. The page requires the private setup code and a 16-character password, is rate limited, and closes after the first account is created. Remove the setup token from the API environment and redeploy after setup. Staff, drivers, and customers continue to join through invitations.
 
-After backup and approval, prepare the indexes with `npm run prepare-schema --workspace @zyraviq/api`, then run the one-time administrator bootstrap with `npm run bootstrap-admin --workspace @zyraviq/api` from a controlled environment. Remove the bootstrap password from that environment after use. Never paste secrets into source files or commit them.
+As an alternative, run `npm run bootstrap-admin --workspace @zyraviq/api` from a trusted terminal with `MONGODB_URI`, `WEB_ORIGIN`, `BOOTSTRAP_COMPANY_NAME`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, and a temporary `BOOTSTRAP_ADMIN_PASSWORD` set in the environment. Never paste passwords or setup tokens into source files or commit them.
 
 ## Hosting
 
-The Render blueprint defines the API and Next.js services using the existing public service names. Auto-deploy is disabled in the blueprint so releases can be scheduled after the database and environment are ready. Render keeps `sync: false` values outside this repository; add or retain the database URI in the API service's Render environment settings. The local Docker Compose hostname `mongo` is not usable from Render. For local development with Compose's published port, use `mongodb://127.0.0.1:27017/zyraviq_ai_logistics` only when that MongoDB instance is running and backed up.
+The Render blueprint defines the API and Next.js services using the existing public service names. Auto-deploy is disabled in the blueprint, so deploy manually after setting the API's `MONGODB_URI` and temporary `INITIAL_ADMIN_SETUP_TOKEN`. Render keeps `sync: false` values outside this repository. The local Docker Compose hostname `mongo` is not usable from Render. For local development with Compose's published port, use `mongodb://127.0.0.1:27017/zyraviq_ai_logistics` only when that MongoDB instance is running and backed up.
 
-Do not connect to the existing database or run `prepare-schema` until a current backup has been created and verified and the schema preparation is approved. The schema command adds indexes and the private POD GridFS collections; it does not edit or delete documents. Keep the old Render AI service until the new API and web services are verified, then remove it manually from Render if it is no longer used.
+Before any future schema change or cleanup, create and verify a current backup. The schema command adds indexes and the private POD GridFS collections; it does not edit or delete documents. Keep the old Render AI service until the new API and web services are verified, then remove it manually from Render if it is no longer used.

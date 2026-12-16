@@ -53,6 +53,7 @@ export default function LoginPage() {
           <button disabled={busy} className="login-submit">{busy ? <><span className="button-spinner" /> Signing in</> : <>Sign in <span aria-hidden="true">↗</span></>}</button>
         </form>
         <div className="login-security"><span className="security-check"><svg viewBox="0 0 20 20" fill="none"><path d="m5 10 3.1 3L15 6.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></span><span>Encrypted session <b>·</b> Team access by invitation</span></div>
+        <a className="setup-link" href="/setup-admin">Set up the first administrator</a>
       </div>
       <footer className="login-bottom"><span>© ZYRAVIQ</span><span className="login-bottom-dot" /><span>MOVE WITH CLARITY</span></footer>
     </section>

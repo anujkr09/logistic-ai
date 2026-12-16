@@ -9,18 +9,84 @@ import { SessionModel } from '../models/Session.js';
 import { UserModel } from '../models/User.js';
 import { cookieOptions, assertSameOrigin, requireCsrf } from '../middleware/security.js';
 import { requireAuth } from '../middleware/auth.js';
-import { hashToken, randomToken } from '../security.js';
+import mongoose from 'mongoose';
+import { hashToken, randomToken, safeEqual } from '../security.js';
 
 export const authRouter = Router();
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false });
+const adminSetupLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: 'draft-8', legacyHeaders: false });
 const credentials = z.object({ email: z.string().email().max(254), password: z.string().min(1).max(200), companyName: z.string().trim().min(1).max(120) });
 const inviteInput = z.object({ email: z.string().email().max(254), name: z.string().trim().min(1).max(120), role: z.enum(['staff', 'driver', 'customer']) });
+const initialAdminInput = z.object({ setupToken: z.string().min(32).max(200), companyName: z.string().trim().min(1).max(120), name: z.string().trim().min(1).max(120), email: z.string().email().max(254), password: z.string().min(16).max(200) });
+type SetupLockDocument = { _id: string; state: 'pending' | 'complete'; leaseToken?: string; startedAt?: Date; completedAt?: Date; [key: string]: unknown };
 
 authRouter.get('/csrf', (req, res) => {
   const token = randomToken(24);
   res.setHeader('Cache-Control', 'no-store');
   res.cookie('zyraviq_csrf', token, { secure: cookieOptions.secure, sameSite: cookieOptions.sameSite, path: '/', httpOnly: false });
   res.json({ csrfToken: token });
+});
+
+authRouter.get('/setup-status', async (_req, res) => {
+  if (!config.INITIAL_ADMIN_SETUP_TOKEN) return res.json({ available: false });
+  const adminExists = await UserModel.exists({ role: 'admin' });
+  const database = mongoose.connection.db;
+  const setup = database ? await database.collection<SetupLockDocument>('zyraviq_v2_setup').findOne({ _id: 'initial-admin' }) : null;
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ available: !adminExists && setup?.state !== 'complete' });
+});
+
+authRouter.post('/setup-admin', adminSetupLimiter, assertSameOrigin, requireCsrf, async (req, res) => {
+  const input = initialAdminInput.safeParse(req.body);
+  if (!input.success || !config.INITIAL_ADMIN_SETUP_TOKEN || !safeEqual(input.data?.setupToken ?? '', config.INITIAL_ADMIN_SETUP_TOKEN)) {
+    return res.status(403).json({ message: 'Secure administrator setup is unavailable or the setup code is invalid.' });
+  }
+  if (await UserModel.exists({ role: 'admin' })) return res.status(409).json({ message: 'Administrator setup is already closed.' });
+
+  const database = mongoose.connection.db;
+  if (!database) return res.status(503).json({ message: 'Administrator setup is temporarily unavailable.' });
+  const setupCollection = database.collection<SetupLockDocument>('zyraviq_v2_setup');
+  const leaseToken = randomToken();
+  const now = new Date();
+  const staleBefore = new Date(now.getTime() - 5 * 60 * 1000);
+  let acquired = false;
+  try {
+    await setupCollection.insertOne({ _id: 'initial-admin', state: 'pending', leaseToken, startedAt: now });
+    acquired = true;
+  } catch (error) {
+    if ((error as { code?: number }).code !== 11000) throw error;
+    const existing = await setupCollection.findOne({ _id: 'initial-admin' });
+    if (existing?.state === 'pending' && existing.startedAt instanceof Date && existing.startedAt < staleBefore) {
+      const reclaimed = await setupCollection.findOneAndUpdate(
+        { _id: 'initial-admin', state: 'pending', startedAt: existing.startedAt },
+        { $set: { leaseToken, startedAt: now } },
+        { returnDocument: 'after' },
+      );
+      acquired = reclaimed?.leaseToken === leaseToken;
+    }
+  }
+  if (!acquired) return res.status(409).json({ message: 'Administrator setup is already in progress or has been completed.' });
+
+  let companyId: mongoose.Types.ObjectId | undefined;
+  try {
+    if (await UserModel.exists({ role: 'admin' })) {
+      await setupCollection.updateOne({ _id: 'initial-admin', leaseToken }, { $set: { state: 'complete', completedAt: new Date() }, $unset: { leaseToken: '' } });
+      return res.status(409).json({ message: 'Administrator setup is already closed.' });
+    }
+    const company = await CompanyModel.create({ name: input.data.companyName, status: 'active' });
+    companyId = company._id;
+    await UserModel.create({ companyId: company._id, name: input.data.name, email: input.data.email.trim().toLowerCase(), passwordHash: await bcrypt.hash(input.data.password, 12), role: 'admin', status: 'active' });
+    await setupCollection.updateOne({ _id: 'initial-admin', leaseToken }, { $set: { state: 'complete', completedAt: new Date() }, $unset: { leaseToken: '' } });
+    res.status(201).json({ created: true });
+  } catch {
+    if (await UserModel.exists({ role: 'admin' })) {
+      await setupCollection.updateOne({ _id: 'initial-admin', leaseToken }, { $set: { state: 'complete', completedAt: new Date() }, $unset: { leaseToken: '' } });
+    } else {
+      if (companyId) await CompanyModel.deleteOne({ _id: companyId });
+      await setupCollection.deleteOne({ _id: 'initial-admin', leaseToken });
+    }
+    res.status(500).json({ message: 'The administrator account could not be created. Check the company name and try again.' });
+  }
 });
 
 authRouter.post('/login', loginLimiter, assertSameOrigin, requireCsrf, async (req, res) => {

@@ -21,6 +21,6 @@ Run `npm test` and `npm run build` before a release. Do not connect to the exist
 ## Branches and hosting
 
 - The previous application is preserved on the `legacy` branch.
-- The rebuild is developed on the `rebuild` branch. `main` has not been replaced.
-- `render.yaml` describes the rebuilt API and web services. Automatic deploy is disabled there; verify Render settings and database readiness before a manual deployment.
+- The rebuild is developed on the `rebuild` branch; `main` points to the approved rebuild code.
+- `render.yaml` describes the rebuilt API and web services. Automatic deploy is disabled there; deploy manually after setting the required Render environment values.
 - Keep secrets in local ignored environment files or the hosting provider's secret settings. Never commit real values.
