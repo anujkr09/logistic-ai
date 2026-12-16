@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -8,6 +8,7 @@ type User = { id: string; name: string; email: string; role: 'admin' | 'staff' |
 type Invite = { email: string; name: string; role: string; expiresAt: string; acceptedAt: string | null };
 type Summary = { shipments: { totalShipments: number; statusCounts: Array<{ status: string; count: number }>; averageActualDeliveryDays: number | null; deliveriesWithRecordedTimes: number }; billing: { invoiceStates: Array<{ status: string; count: number; totalPaise: number }>; paymentsRecorded: { count: number; totalPaise: number } }; generatedAt: string };
 const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
+const statusColors: Record<string, string> = { Booked: '#7250aa', 'Picked Up': '#3479ad', 'In Transit': '#168c83', 'Out for Delivery': '#bd7c28', Delivered: '#438666', Exception: '#ba5360', Cancelled: '#8792a0' };
 
 export default function DashboardPage() {
   const [user, setUser] = useState<User | null>(null);
@@ -47,18 +48,61 @@ export default function DashboardPage() {
 
   const countFor = (status: string) => summary?.shipments.statusCounts.find((item) => item.status === status)?.count || 0;
   const invoiceState = (status: string) => summary?.billing.invoiceStates.find((item) => item.status === status);
-  return <main className="min-h-screen p-6 sm:p-10"><header className="mx-auto flex max-w-6xl items-center justify-between"><Link href="/" className="font-bold tracking-[.18em] text-[#17324d]">ZYRAVIQ</Link>
-    {user && <><nav aria-label="Main navigation"><Link href="/shipments">Shipments</Link><Link href="/billing">Billing</Link><Link href="/reports">Reports</Link><Link href="/assistant">Assistant</Link></nav><div className="flex items-center gap-4"><div className="hidden text-right sm:block"><p className="text-sm font-medium">{user.name}</p><p className="text-xs capitalize text-[#64748b]">{user.role}</p></div><button onClick={() => void signOut()} className="rounded-lg border border-[#d6cdec] bg-white px-3 py-2 text-sm">Sign out</button></div></>}
-  </header><section className="mx-auto mt-16 max-w-6xl"><p className="text-sm font-semibold uppercase tracking-[.14em] text-[#0e8f87]">Operations workspace</p><h1 className="mt-3 text-4xl font-semibold">Welcome{user ? `, ${user.name}` : ''}.</h1><p className="mt-4 max-w-2xl text-lg leading-8 text-[#64748b]">Manage shipment bookings, driver assignments, and real status updates from your team.</p>
-    {message && <p role="status" className="mt-5 rounded-lg bg-white p-4 text-sm text-[#17324d]">{message}</p>}
-    {summary && <><section className="mt-9 grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Metric title="Shipments recorded" value={String(summary.shipments.totalShipments)} /><Metric title="In transit" value={String(countFor('In Transit'))} /><Metric title="Out for delivery" value={String(countFor('Out for Delivery'))} /><Metric title="Delivered" value={String(countFor('Delivered'))} /></section><div className="mt-6 grid gap-6 lg:grid-cols-2"><section className="rounded-2xl border border-[#e2d8f1] bg-white p-6"><div className="flex items-start justify-between"><div><h2 className="text-xl font-semibold">Shipment status</h2><p className="mt-1 text-sm text-[#64748b]">Current records for your company</p></div><Link href="/reports" className="text-sm font-semibold text-[#4d148c]">View reports</Link></div><div className="mt-5 space-y-4">{summary.shipments.statusCounts.map((item) => <div key={item.status}><div className="mb-1 flex justify-between text-sm"><span>{item.status}</span><span className="font-medium">{item.count}</span></div><div className="h-2 overflow-hidden rounded-full bg-[#edf1ee]"><div className="h-full rounded-full bg-[#0e8f87]" style={{ width: `${summary.shipments.totalShipments ? item.count / summary.shipments.totalShipments * 100 : 0}%` }} /></div></div>)}</div></section><section className="rounded-2xl border border-[#e2d8f1] bg-white p-6"><div className="flex items-start justify-between"><div><h2 className="text-xl font-semibold">Billing records</h2><p className="mt-1 text-sm text-[#64748b]">Amounts entered and payments recorded by staff</p></div><Link href="/billing" className="text-sm font-semibold text-[#4d148c]">Open billing</Link></div><p className="mt-6 text-sm text-[#64748b]">Payments recorded</p><p className="mt-1 text-3xl font-semibold">{currency.format(summary.billing.paymentsRecorded.totalPaise / 100)}</p><p className="mt-1 text-sm text-[#64748b]">{summary.billing.paymentsRecorded.count} invoice payment(s) marked received</p><div className="mt-5 grid grid-cols-3 gap-3 border-t border-[#e9e2f2] pt-4 text-sm">{['draft', 'issued', 'paid'].map((status) => <div key={status}><p className="capitalize text-[#64748b]">{status}</p><p className="mt-1 font-semibold">{invoiceState(status)?.count || 0}</p></div>)}</div></section></div><p className="mt-4 text-xs text-[#64748b]">Actual recorded delivery time average: {summary.shipments.averageActualDeliveryDays === null ? 'No completed delivery times recorded.' : `${summary.shipments.averageActualDeliveryDays} days across ${summary.shipments.deliveriesWithRecordedTimes} deliveries.`} Updated {new Date(summary.generatedAt).toLocaleString('en')}.</p></>}
-    {user?.role === 'admin' && <div className="mt-10 grid gap-8 lg:grid-cols-[.8fr_1.2fr]"><section className="rounded-2xl border border-[#e2d8f1] bg-white p-6"><h2 className="text-xl font-semibold">Invite a team member</h2><p className="mt-2 text-sm text-[#64748b]">Invitations expire after 48 hours and can't grant administrator access.</p><form action={invite} className="mt-5 space-y-4">
-      <label className="block text-sm font-medium">Full name<input name="name" required maxLength={120} className="mt-2 block w-full rounded-lg border border-[#d6cdec] px-3 py-2.5" /></label>
-      <label className="block text-sm font-medium">Work email<input name="email" type="email" required className="mt-2 block w-full rounded-lg border border-[#d6cdec] px-3 py-2.5" /></label>
-      <label className="block text-sm font-medium">Role<select name="role" className="mt-2 block w-full rounded-lg border border-[#d6cdec] bg-white px-3 py-2.5"><option value="staff">Staff</option><option value="driver">Driver</option><option value="customer">Customer</option></select></label>
-      <button disabled={busy} className="rounded-lg bg-[#4d148c] px-4 py-2.5 font-semibold text-white disabled:opacity-60">{busy ? 'Sending...' : 'Send invitation'}</button>
-    </form></section><section className="rounded-2xl border border-[#e2d8f1] bg-white p-6"><h2 className="text-xl font-semibold">Recent invitations</h2><div className="mt-4 divide-y divide-[#e9e2f2]">{invites.length ? invites.map((invite) => <div key={`${invite.email}-${invite.expiresAt}`} className="flex items-center justify-between gap-3 py-3"><div><p className="font-medium">{invite.name}</p><p className="text-sm text-[#64748b]">{invite.email}</p></div><div className="text-right"><p className="text-sm capitalize">{invite.role}</p><p className="text-xs text-[#64748b]">{invite.acceptedAt ? 'Accepted' : `Expires ${new Date(invite.expiresAt).toLocaleDateString('en')}`}</p></div></div>) : <p className="py-4 text-sm text-[#64748b]">No invitations yet.</p>}</div></section></div>}
-  </section></main>;
+
+  return <main className="workspace-shell">
+    <header className="workspace-header">
+      <Link href="/dashboard" className="workspace-brand"><span className="workspace-brand-mark">Z</span><span>ZYRAVIQ<small>LOGISTICS OPERATIONS</small></span></Link>
+      {user && <><nav aria-label="Main navigation" className="workspace-nav"><Link href="/shipments">Shipments</Link><Link href="/billing">Billing</Link><Link href="/reports">Reports</Link><Link href="/assistant">Assistant</Link></nav><div className="workspace-account"><span className="workspace-avatar">{user.name.trim().charAt(0).toUpperCase()}</span><span className="workspace-account-copy"><b>{user.name}</b><small>{user.role}</small></span><button onClick={() => void signOut()} className="workspace-signout">Sign out</button></div></>}
+    </header>
+
+    <section className="dashboard-page">
+      <div className="dashboard-hero">
+        <div className="dashboard-hero-copy"><span className="dashboard-eyebrow"><i /> COMPANY OPERATIONS</span><h1>Good to see you,<br /><em>{user?.name || 'team'}.</em></h1><p>Your delivery operation, at a glance.</p></div>
+        <div className="dashboard-hero-actions"><span className="dashboard-date"><b>WORKSPACE</b><small>Live company records</small></span>{(user?.role === 'admin' || user?.role === 'staff') && <Link href="/shipments" className="dashboard-primary-action"><span>＋</span> Book a shipment <b>↗</b></Link>}</div>
+        <div className="dashboard-hero-art" aria-hidden="true"><span className="hero-orbit hero-orbit-one" /><span className="hero-orbit hero-orbit-two" /><span className="hero-route-line" /><span className="hero-route-dot hero-route-dot-one" /><span className="hero-route-dot hero-route-dot-two" /><span className="hero-route-dot hero-route-dot-three" /><span className="hero-package">Z</span></div>
+      </div>
+
+      {message && <p role="status" className="dashboard-notice">{message}</p>}
+
+      {summary && <>
+        <div className="dashboard-section-heading"><div><span className="dashboard-section-kicker">YOUR NETWORK</span><h2>Shipment overview</h2></div><Link href="/shipments" className="dashboard-text-link">All shipments <span>↗</span></Link></div>
+        <div className="dashboard-metrics">
+          <Metric icon="▤" label="Total shipments" value={summary.shipments.totalShipments} note="Recorded in your company" tone="purple" />
+          <Metric icon="↗" label="In transit" value={countFor('In Transit')} note="Currently moving" tone="teal" />
+          <Metric icon="⌖" label="Out for delivery" value={countFor('Out for Delivery')} note="With your drivers" tone="amber" />
+          <Metric icon="✓" label="Delivered" value={countFor('Delivered')} note="Delivery confirmed" tone="green" />
+        </div>
+
+        <div className="dashboard-main-grid">
+          <section className="dashboard-panel status-panel"><div className="dashboard-panel-heading"><div><span className="dashboard-section-kicker">LIVE RECORDS</span><h2>Shipment status</h2><p>Current status across your company</p></div><span className="dashboard-live-tag"><i /> LIVE</span></div>
+            {summary.shipments.totalShipments ? <div className="status-list">{summary.shipments.statusCounts.map((item) => { const color = statusColors[item.status] || '#7250aa'; const ratio = item.count / summary.shipments.totalShipments * 100; return <div className="status-row" key={item.status}><div className="status-row-label"><span><i style={{ backgroundColor: color }} />{item.status}</span><b>{item.count}</b></div><div className="status-track"><span style={{ width: `${ratio}%`, backgroundColor: color }} /></div></div>; })}</div> : <div className="dashboard-empty"><span className="empty-icon">▤</span><b>No shipment activity yet</b><p>Once your team books shipments, their real statuses will appear here.</p><Link href="/shipments">View shipment records <span>→</span></Link></div>}
+            <div className="panel-footnote">{summary.shipments.averageActualDeliveryDays === null ? 'Delivery time insights appear after completed deliveries are recorded.' : `Recorded delivery average: ${summary.shipments.averageActualDeliveryDays} days across ${summary.shipments.deliveriesWithRecordedTimes} deliveries.`}</div>
+          </section>
+
+          <section className="dashboard-panel billing-panel"><div className="dashboard-panel-heading"><div><span className="dashboard-section-kicker">PAYMENTS & INVOICES</span><h2>Billing snapshot</h2><p>Amounts recorded by your team</p></div><Link href="/billing" className="panel-arrow" aria-label="Open billing">↗</Link></div>
+            <div className="billing-total-label">Payments recorded</div><div className="billing-total">{currency.format(summary.billing.paymentsRecorded.totalPaise / 100)}</div><div className="billing-total-note">{summary.billing.paymentsRecorded.count} payment(s) marked received</div>
+            <div className="invoice-summary">{['draft', 'issued', 'paid'].map((status) => <div key={status}><span className={`invoice-icon invoice-${status}`}>{status === 'paid' ? '✓' : status === 'issued' ? '↗' : '·'}</span><small>{status}</small><b>{invoiceState(status)?.count || 0}</b></div>)}</div>
+            <Link href="/billing" className="billing-link">Open billing records <span>→</span></Link>
+          </section>
+        </div>
+        <div className="dashboard-data-note"><span>ⓘ</span> Figures reflect recorded company data. Updated {new Date(summary.generatedAt).toLocaleString('en')}.</div>
+      </>}
+
+      {user?.role === 'admin' && <><div className="dashboard-section-heading team-heading"><div><span className="dashboard-section-kicker">PEOPLE & ACCESS</span><h2>Build your delivery team</h2></div></div><div className="dashboard-team-grid">
+        <section className="dashboard-panel invite-panel"><div className="invite-icon">＋</div><h2>Invite a teammate</h2><p>Send a secure invitation. Team accounts cannot receive administrator access.</p><form action={invite} className="invite-form">
+          <label>Full name<input name="name" required maxLength={120} placeholder="e.g. Alex Morgan" /></label>
+          <label>Work email<input name="email" type="email" required placeholder="name@company.com" /></label>
+          <label>Team role<select name="role"><option value="staff">Staff member</option><option value="driver">Driver</option><option value="customer">Customer</option></select></label>
+          <button disabled={busy} className="invite-submit">{busy ? 'Sending invitation…' : 'Send invitation'} <span>→</span></button>
+        </form><small className="invite-caption">Invitations expire after 48 hours.</small></section>
+        <section className="dashboard-panel invitations-panel"><div className="dashboard-panel-heading"><div><span className="dashboard-section-kicker">TEAM ACCESS</span><h2>Recent invitations</h2><p>Invitations sent by administrators</p></div><span className="invite-count">{invites.length}</span></div>
+          {invites.length ? <div className="invite-list">{invites.map((item) => <div className="invite-row" key={`${item.email}-${item.expiresAt}`}><span className="invite-person-mark">{item.name.trim().charAt(0).toUpperCase()}</span><span className="invite-person"><b>{item.name}</b><small>{item.email}</small></span><span className="invite-meta"><b className={`invite-status ${item.acceptedAt ? 'is-accepted' : ''}`}>{item.acceptedAt ? 'Accepted' : 'Pending'}</b><small>{item.acceptedAt ? item.role : `Expires ${new Date(item.expiresAt).toLocaleDateString('en')}`}</small></span></div>)}</div> : <div className="dashboard-empty invite-empty"><span className="empty-icon">♙</span><b>No invitations sent</b><p>New team invitations will show here with their current status.</p></div>}
+        </section>
+      </div></>}
+    </section>
+  </main>;
 }
 
-function Metric({ title, value }: { title: string; value: string }) { return <section className="rounded-2xl border border-[#e2d8f1] bg-white p-5"><p className="text-sm text-[#64748b]">{title}</p><p className="mt-2 text-3xl font-semibold">{value}</p></section>; }
+function Metric({ icon, label, value, note, tone }: { icon: string; label: string; value: number; note: string; tone: string }) {
+  return <section className={`dashboard-metric metric-${tone}`}><span className="metric-icon">{icon}</span><div className="metric-label">{label}</div><div className="metric-value">{value.toLocaleString('en')}</div><div className="metric-note">{note}</div><span className="metric-decoration" aria-hidden="true" /> </section>;
+}
