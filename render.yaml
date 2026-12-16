@@ -16,7 +16,7 @@ services:
         sync: false
       - key: WEB_ORIGIN
         value: https://zyraviq-ai.onrender.com
-      - key: INITIAL_ADMIN_SETUP_TOKEN
+      - key: INITIAL_ADMIN_SETUP_CODE
         sync: false
       - key: OPENAI_API_KEY
         sync: false

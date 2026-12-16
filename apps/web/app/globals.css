@@ -113,8 +113,9 @@ main:not(.login-shell) button:not(:disabled):hover { box-shadow: 0 10px 24px #4d
 .login-mobile-brand { display: none; }
 .setup-link { display: block; width: fit-content; margin: 17px auto 0; color: #6c5286; font-size: 11px; font-weight: 700; text-decoration: none; }
 .setup-link:hover { color: #0e8f87; text-decoration: underline; }
-.setup-shell { display: grid; min-height: 100svh; place-items: center; padding: 48px 20px 72px; background: radial-gradient(ellipse at 10% 5%, #efe7f8, transparent 38%), radial-gradient(ellipse at 92% 88%, #e2f7f4, transparent 32%), #fbf8ff; }
-.setup-card { width: min(100%, 480px); padding: clamp(26px, 6vw, 46px); border: 1px solid #e8dff1; border-radius: 24px; background: #ffffffed; box-shadow: 0 28px 80px #24114418; animation: page-enter .65s both; }
+.setup-shell { display: flex; min-height: 100svh; flex-direction: column; align-items: center; padding: clamp(20px, 4vh, 40px) 20px 22px; background: radial-gradient(ellipse at 10% 5%, #efe7f8, transparent 38%), radial-gradient(ellipse at 92% 88%, #e2f7f4, transparent 32%), #fbf8ff; }
+.setup-card { width: min(100%, 480px); margin-block: auto; padding: clamp(26px, 6vw, 46px); border: 1px solid #e8dff1; border-radius: 24px; background: #ffffffed; box-shadow: 0 28px 80px #24114418; animation: page-enter .65s both; }
+.setup-shell .login-bottom { position: static; flex: 0 0 auto; margin-top: 18px; }
 .setup-brand { display: inline-flex; align-items: center; gap: 12px; color: #17324d; text-decoration: none; }
 .setup-brand > span:last-child { display: grid; gap: 4px; }
 .setup-brand strong { font-size: 17px; letter-spacing: .2em; line-height: 1; }
@@ -129,6 +130,9 @@ main:not(.login-shell) button:not(:disabled):hover { box-shadow: 0 10px 24px #4d
 .setup-form label span { color: #8b7a9e; font-size: 10px; font-weight: 500; }
 .setup-form input { width: 100%; min-width: 0; height: 48px; padding: 0 13px; border: 1px solid #e2d8f1; border-radius: 12px; outline: none; background: white; color: #17324d; font-size: 13px; transition: border-color .2s ease, box-shadow .2s ease; }
 .setup-form input:focus { border-color: #0e8f87; box-shadow: 0 0 0 4px #0e8f8715; }
+.setup-form input[name="setupCode"] { font-variant-numeric: tabular-nums; letter-spacing: .32em; text-align: center; }
+.setup-field-help { margin: -5px 0 2px; color: #7b7089; font-size: 10px; }
+.setup-form input:-webkit-autofill, .setup-form input:-webkit-autofill:hover, .setup-form input:-webkit-autofill:focus { -webkit-text-fill-color: #17324d; -webkit-box-shadow: 0 0 0 1000px #fff inset; transition: background-color 9999s ease-out; }
 .setup-submit { display: flex; min-height: 50px; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; padding: 0 16px; border: 0; border-radius: 13px; background: linear-gradient(105deg, #4d148c, #6425a1 48%, #0e8f87 145%); color: white; cursor: pointer; font-size: 13px; font-weight: 800; text-decoration: none; }
 .setup-submit:disabled { cursor: wait; opacity: .76; }
 .setup-submit span[aria-hidden="true"] { font-size: 17px; }

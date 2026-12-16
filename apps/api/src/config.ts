@@ -13,7 +13,7 @@ const Env = z.object({
   OPENAI_API_KEY: z.preprocess((value) => value === '' ? undefined : value, z.string().min(1).optional()),
   OPENAI_MODEL: z.string().min(1).default('gpt-6.2-sol'),
   SESSION_COOKIE_NAME: z.string().default('zyraviq_session'),
-  INITIAL_ADMIN_SETUP_TOKEN: z.preprocess((value) => value === '' ? undefined : value, z.string().min(32).optional()),
+  INITIAL_ADMIN_SETUP_CODE: z.preprocess((value) => value === '' ? undefined : value, z.string().regex(/^\d{6}$/).optional()),
 });
 
 export const config = Env.parse(process.env);

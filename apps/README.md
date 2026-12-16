@@ -60,7 +60,7 @@ Copy `api/.env.example` to `api/.env` and `web/.env.example` to `web/.env.local`
 - `RESEND_API_KEY` and `EMAIL_FROM`: Resend credentials and a verified sender, needed to deliver invitations
 - `SMS_WEBHOOK_URL` and `SMS_WEBHOOK_TOKEN`: optional SMS gateway endpoint and bearer token; use HTTPS in production
 - `OPENAI_API_KEY` and `OPENAI_MODEL`: OpenAI credential and optional model name for the assistant; API service only
-- `INITIAL_ADMIN_SETUP_TOKEN`: temporary random secret of at least 32 characters that protects the first-admin setup page. Remove it after the first administrator is created.
+- `INITIAL_ADMIN_SETUP_CODE`: temporary six-digit numeric code that protects the first-admin setup page. Remove it after the first administrator is created.
 
 The web application needs `NEXT_PUBLIC_API_URL`, pointing to the API origin. For separate hosted services, set `WEB_ORIGIN` on the API to the exact web-service origin, and set `NEXT_PUBLIC_API_URL` on the web service to the API origin.
 
@@ -68,12 +68,12 @@ The SMS webhook receives a JSON body with `to`, `message`, `trackingNumber`, and
 
 ## Database setup gate
 
-The first company administrator is created through `/setup-admin` only while `INITIAL_ADMIN_SETUP_TOKEN` is configured and no administrator exists. Generate a random value with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`, set it in the API service environment, and deploy. The page requires the private setup code and a 16-character password, is rate limited, and closes after the first account is created. Remove the setup token from the API environment and redeploy after setup. Staff, drivers, and customers continue to join through invitations.
+The first company administrator is created through `/setup-admin` only while `INITIAL_ADMIN_SETUP_CODE` is configured and no administrator exists. Generate a code with `node -e "console.log(String(require('crypto').randomInt(0, 1000000)).padStart(6, '0'))"`, set it in the API service environment, and deploy. The page requires the private code and a 16-character password. Requests are rate limited, and setup locks after five incorrect codes. It closes permanently after the first account is created. Remove the code from the API environment and redeploy after setup. Staff, drivers, and customers continue to join through invitations.
 
-As an alternative, run `npm run bootstrap-admin --workspace @zyraviq/api` from a trusted terminal with `MONGODB_URI`, `WEB_ORIGIN`, `BOOTSTRAP_COMPANY_NAME`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, and a temporary `BOOTSTRAP_ADMIN_PASSWORD` set in the environment. Never paste passwords or setup tokens into source files or commit them.
+As an alternative, run `npm run bootstrap-admin --workspace @zyraviq/api` from a trusted terminal with `MONGODB_URI`, `WEB_ORIGIN`, `BOOTSTRAP_COMPANY_NAME`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, and a temporary `BOOTSTRAP_ADMIN_PASSWORD` set in the environment. Never paste passwords or setup codes into source files or commit them.
 
 ## Hosting
 
-The Render blueprint defines the API and Next.js services using the existing public service names. Auto-deploy is disabled in the blueprint, so deploy manually after setting the API's `MONGODB_URI` and temporary `INITIAL_ADMIN_SETUP_TOKEN`. Render keeps `sync: false` values outside this repository. The local Docker Compose hostname `mongo` is not usable from Render. For local development with Compose's published port, use `mongodb://127.0.0.1:27017/zyraviq_ai_logistics` only when that MongoDB instance is running and backed up.
+The Render blueprint defines the API and Next.js services using the existing public service names. Auto-deploy is disabled in the blueprint, so deploy manually after setting the API's `MONGODB_URI` and temporary `INITIAL_ADMIN_SETUP_CODE`. Render keeps `sync: false` values outside this repository. The local Docker Compose hostname `mongo` is not usable from Render. For local development with Compose's published port, use `mongodb://127.0.0.1:27017/zyraviq_ai_logistics` only when that MongoDB instance is running and backed up.
 
 Before any future schema change or cleanup, create and verify a current backup. The schema command adds indexes and the private POD GridFS collections; it does not edit or delete documents. Keep the old Render AI service until the new API and web services are verified, then remove it manually from Render if it is no longer used.
