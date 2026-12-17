@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { apiGet, apiPost } from '@/lib/api';
 
@@ -9,6 +9,10 @@ type Invite = { email: string; name: string; role: string; expiresAt: string; ac
 type Summary = { shipments: { totalShipments: number; statusCounts: Array<{ status: string; count: number }>; averageActualDeliveryDays: number | null; deliveriesWithRecordedTimes: number }; billing: { invoiceStates: Array<{ status: string; count: number; totalPaise: number }>; paymentsRecorded: { count: number; totalPaise: number } }; generatedAt: string };
 const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
 const statusColors: Record<string, string> = { Booked: '#7250aa', 'Picked Up': '#3479ad', 'In Transit': '#168c83', 'Out for Delivery': '#bd7c28', Delivered: '#438666', Exception: '#ba5360', Cancelled: '#8792a0' };
+const sampleShipments = [
+  { ref: 'SAMPLE-01', from: 'Jaipur', to: 'New Delhi', parcel: 'General parcel · 2.4 kg', status: 'In Transit' },
+  { ref: 'SAMPLE-02', from: 'Mumbai', to: 'Pune', parcel: 'General parcel · 1.1 kg', status: 'Out for Delivery' },
+];
 
 export default function DashboardPage() {
   const [user, setUser] = useState<User | null>(null);
@@ -16,6 +20,7 @@ export default function DashboardPage() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [message, setMessage] = useState('Loading your secure workspace...');
   const [busy, setBusy] = useState(false);
+  const [showSampleShipments, setShowSampleShipments] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -65,13 +70,15 @@ export default function DashboardPage() {
       {message && <p role="status" className="dashboard-notice">{message}</p>}
 
       {summary && <>
-        <div className="dashboard-section-heading"><div><span className="dashboard-section-kicker">YOUR NETWORK</span><h2>Shipment overview</h2></div><Link href="/shipments" className="dashboard-text-link">All shipments <span>↗</span></Link></div>
+        <div className="dashboard-section-heading"><div><span className="dashboard-section-kicker">YOUR NETWORK</span><h2>Shipment overview</h2></div><div className="dashboard-heading-actions">{user?.role === 'admin' && <button type="button" className="sample-toggle" aria-expanded={showSampleShipments} onClick={() => setShowSampleShipments((visible) => !visible)}>{showSampleShipments ? 'Hide sample preview' : 'Preview sample shipments'}</button>}<Link href="/shipments" className="dashboard-text-link">All shipments <span>↗</span></Link></div></div>
         <div className="dashboard-metrics">
           <Metric icon="▤" label="Total shipments" value={summary.shipments.totalShipments} note="Recorded in your company" tone="purple" />
           <Metric icon="↗" label="In transit" value={countFor('In Transit')} note="Currently moving" tone="teal" />
           <Metric icon="⌖" label="Out for delivery" value={countFor('Out for Delivery')} note="With your drivers" tone="amber" />
           <Metric icon="✓" label="Delivered" value={countFor('Delivered')} note="Delivery confirmed" tone="green" />
         </div>
+
+        {user?.role === 'admin' && showSampleShipments && <section className="sample-preview" aria-label="Sample shipment preview"><div className="sample-preview-heading"><span className="sample-preview-label">ADMIN PREVIEW · SAMPLE DATA</span><span>Not saved to your company</span></div><p className="sample-preview-note">These illustrative examples are not real shipments, cannot be tracked, and are excluded from live totals and reports.</p><div className="sample-shipment-grid">{sampleShipments.map((shipment) => <article className="sample-shipment" key={shipment.ref}><div className="sample-shipment-top"><span>{shipment.ref}</span><span className="sample-status" style={{ '--sample-status-color': statusColors[shipment.status] } as CSSProperties}>{shipment.status}</span></div><div className="sample-route"><div><small>ORIGIN</small><b>{shipment.from}</b></div><span aria-hidden="true">→</span><div><small>DESTINATION</small><b>{shipment.to}</b></div></div><div className="sample-parcel">{shipment.parcel}</div></article>)}</div></section>}
 
         <div className="dashboard-main-grid">
           <section className="dashboard-panel status-panel"><div className="dashboard-panel-heading"><div><span className="dashboard-section-kicker">LIVE RECORDS</span><h2>Shipment status</h2><p>Current status across your company</p></div><span className="dashboard-live-tag"><i /> LIVE</span></div>
